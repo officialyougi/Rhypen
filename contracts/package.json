@@ -1,0 +1,14 @@
+{
+  "name": "@rhypen/contracts",
+  "version": "1.0.0",
+  "description": "Rhypen smart contracts (Foundry)",
+  "scripts": {
+    "build": "forge build",
+    "test": "forge test -vvv"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@openzeppelin/contracts": "5.4.0"
+  },
+  "private": true
+}
