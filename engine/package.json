@@ -1,0 +1,11 @@
+{
+  "name": "@rhypen/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rhypen's decision engine: glide path, market hours, safety net and the time-machine simulator.",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  }
+}
