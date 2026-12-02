@@ -16,27 +16,25 @@ Read this first in any new session. Keep it current.
 ## Done
 - engine/: glide path, market hours (NYSE holidays 2026-2028), planner (incl. "you're short, add $X" nudge), simulator, time machine on real monthly S&P 500 history (2008, 2020, 2022, 2024). 9/9 tests pass.
 - app/: Next.js 15 + wagmi 3 + Base Account (passkey) + paymaster proxy. Screens: landing, home (orchard), new goal (5 steps, personas, eligibility check), goal detail (deposit batch, robot toggle, exit, activity), payday, time machine. Runs on marked sample goals until NEXT_PUBLIC_FACTORY_ADDRESS + NEXT_PUBLIC_BASKET are set. `next build` passes.
-- keeper/: reads vaults, cost basis from events, runs engine.plan, sends operator txs with 1% min-out, logs to Supabase. Meant to run every 15 min in US hours via a GitHub Actions workflow (keeper.yml).
-- supabase/migrations/0001_init.sql: goals, activity, keeper_runs; public read, service-role write.
+- keeper/: reads vaults, cost basis from events, runs engine.plan, sends operator txs with 1% min-out, logs to Supabase. Meant to run every 15 min in US hours via a GitHub Actions workflow (keeper.yml, added once contracts are live).
+- supabase: tables created from supabase/migrations/0001_init.sql (goals, activity, keeper_runs; public read, service-role write).
 - contracts/: RhypenRegistry, GoalVault, GoalVaultFactory, mocks, Foundry unit + fuzz tests, Deploy.s.sol. Compiles with solc 0.8.28.
+- CI: .github/workflows/ci.yml (engine tests, forge tests, app build). Added by hand because the Claude GitHub connector can't write workflow files.
 - Code lives at github.com/officialyougi/rhypen (pushed through the Claude GitHub connector).
 
-## Blocked
-- The GitHub connector can't write .github/workflows/* (needs the "workflows" permission). ci.yml and keeper.yml exist locally; add them by hand on github.com or grant the permission.
-
 ## Next
-1. Add the two workflow files; watch CI go green; fix anything it finds.
+1. Watch CI go green; fix anything it finds.
 2. Real integrations, verified on a Base mainnet fork in CI:
    - B20 stock token addresses, Chainlink feeds, can a contract hold them (compliance policy).
    - Aave V4 Spoke connector (supply / setUsingAsCollateral / borrow / repay / views); confirm function names on fork.
    - Aerodrome swap adapter (stock/USDC pools).
    - Note: standard forge can't simulate B20 precompiles; fork tests need Base's base-forge/base-anvil build.
 3. Auto-deposits (Base Account spend permissions) and card top-up (Coinbase Onramp).
-4. Deploy contracts to Base mainnet from the owner wallet; connect Vercel + domain.
+4. Deploy contracts to Base mainnet from the owner wallet; add keeper.yml; connect Vercel + domain.
 5. Demo script + video.
 
 ## Config received (public)
 CDP client key + project id, Supabase URL + publishable key: in app/.env.example.
 
 ## Waiting on Princess
-Add workflow files (or grant workflows permission). Run supabase migration (SQL editor). Owner + operator wallet addresses. Vercel import + secrets. Domain. Funds only before mainnet deploy (~9-10 Dec).
+Owner + operator wallet addresses. Vercel import + secrets. Domain. Funds only before mainnet deploy (~9-10 Dec).
