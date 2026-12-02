@@ -1,0 +1,9 @@
+{
+  "name": "@rhypen/keeper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Rhypen's robot: reads every goal vault, asks the engine what to do, and acts within the vault's limits.",
+  "scripts": { "run": "node src/run.ts", "dry": "DRY_RUN=1 node src/run.ts" },
+  "dependencies": { "viem": "^2.58.0", "@supabase/supabase-js": "^2.120.0" }
+}
