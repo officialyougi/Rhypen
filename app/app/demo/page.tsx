@@ -64,7 +64,7 @@ export default function TimeMachine() {
       <Chart r={r} play={play} target={target} />
 
       <div className="card" style={{ minHeight: 76, display: 'grid', gap: 2, background: 'var(--plum-3)' }} aria-live="polite">
-        <span className="faint num" style={{ fontSize: 13 }}>{new Date(today.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · {money(today.value, false)} saved</span>
+        <span className="faint num" style={{ fontSize: 13 }}>{new Date(today.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · {today.phase === 'payday' || today.phase === 'repaying' || today.phase === 'done' ? `${money(r.rhypen.paidOut, false)} paid out` : `${money(Math.max(0, today.value), false)} saved`}</span>
         <span style={{ fontSize: 15 }}>{today.why}</span>
       </div>
       <button type="button" className="btn btn-mango" style={{ marginTop: 12 }} onClick={replay} disabled={running}>{running ? 'Replaying…' : 'Replay the year'}</button>
