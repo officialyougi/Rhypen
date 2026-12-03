@@ -32,3 +32,7 @@ engine/   pure TypeScript: glide path, US market hours, lock-in, safety net, tim
 cd engine && npm test
 cd contracts && npm install && git clone --depth 1 https://github.com/foundry-rs/forge-std lib/forge-std && forge test
 ```
+
+## Deploy the app (Vercel)
+
+Import the repo, set Root Directory to `app`, keep the Next.js preset, and add the variables from `app/.env.example`. The app runs on clearly marked sample goals until `NEXT_PUBLIC_FACTORY_ADDRESS` and `NEXT_PUBLIC_BASKET` are set.
