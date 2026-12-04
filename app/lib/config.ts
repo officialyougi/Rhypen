@@ -14,7 +14,7 @@ export const config = {
   cdpProjectId: env(process.env.NEXT_PUBLIC_CDP_PROJECT_ID),
 };
 
-/** Until the contracts are deployed the app runs on clearly marked sample goals. */
+/** Before launch: signed-out visitors see example goals; signed-in users reserve theirs. */
 export const isLive = Boolean(config.factory && config.basket.length);
 
 export const BASKET_TICKERS = ['AAPLc', 'MSFTc', 'GOOGLc', 'AMZNc', 'NVDAc'];

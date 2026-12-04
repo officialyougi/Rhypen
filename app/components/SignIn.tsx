@@ -1,28 +1,58 @@
 'use client';
 
-import { useAccount, useConnect, useDisconnect } from 'wagmi';
+import { useEffect, useRef, useState } from 'react';
+import { useAccount, useDisconnect } from 'wagmi';
+import { useAuthSheet } from '@/components/AuthSheet';
 
+/** Signed out: "Create account" + "Sign in". Signed in: an avatar with a small account menu. */
 export function SignIn({ compact = false }: { compact?: boolean }) {
-  const { address, isConnected } = useAccount();
-  const { connect, connectors, isPending, error } = useConnect();
+  const { address, isConnected, connector } = useAccount();
   const { disconnect } = useDisconnect();
+  const { open } = useAuthSheet();
+  const [menu, setMenu] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener('mousedown', close); return () => document.removeEventListener('mousedown', close);
+  }, [menu]);
+
   if (isConnected && address) {
-    return compact ? (
-      <button type="button" onClick={() => disconnect()} aria-label="Sign out"
-        style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'var(--bloom)', color: 'var(--plum)', fontWeight: 700 }}>
-        {address.slice(2, 3).toUpperCase()}
-      </button>
-    ) : null;
+    if (!compact) return null;
+    const short = `${address.slice(0, 6)}…${address.slice(-4)}`;
+    const how = connector?.id === 'cdp-embedded-wallet' ? 'Email or Google account' : connector?.type === 'baseAccount' || connector?.id === 'baseAccount' ? 'Passkey' : connector?.name ?? 'Wallet';
+    return (
+      <div ref={ref} style={{ position: 'relative' }}>
+        <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Your account" onClick={() => setMenu(!menu)}
+          style={{ width: 40, height: 40, borderRadius: 20, border: 0, background: 'var(--bloom)', color: 'var(--plum)', fontWeight: 700 }}>
+          {address.slice(2, 3).toUpperCase()}
+        </button>
+        {menu && (
+          <div role="menu" className="acct-menu">
+            <p style={{ margin: 0, fontSize: 13 }} className="muted">{how}</p>
+            <button type="button" role="menuitem" className="acct-item num" onClick={() => { navigator.clipboard?.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+              {copied ? 'Address copied' : short}
+            </button>
+            <button type="button" role="menuitem" className="acct-item" style={{ color: 'var(--coral)' }} onClick={() => { setMenu(false); disconnect(); }}>Sign out</button>
+          </div>
+        )}
+      </div>
+    );
   }
-  const base = connectors[0];
+
+  if (compact) {
+    return (
+      <button type="button" className="pill" style={{ background: 'var(--mango)', color: 'var(--plum)', border: 0, padding: '10px 16px' }} onClick={() => open('signin')}>
+        Sign in
+      </button>
+    );
+  }
   return (
     <div style={{ display: 'grid', gap: 8 }}>
-      <button type="button" className={compact ? 'pill' : 'btn btn-mango'} disabled={isPending || !base}
-        style={compact ? { background: 'var(--mango)', color: 'var(--plum)', border: 0, padding: '10px 16px' } : undefined}
-        onClick={() => base && connect({ connector: base })}>
-        {isPending ? 'Opening…' : 'Sign in with passkey'}
-      </button>
-      {!compact && error && <p style={{ margin: 0, fontSize: 13, color: 'var(--coral)' }}>{error.message.split('\n')[0]}</p>}
+      <button type="button" className="btn btn-mango" onClick={() => open('signup')}>Create account</button>
+      <button type="button" className="btn btn-ghost" onClick={() => open('signin')}>I already have an account</button>
     </div>
   );
 }
