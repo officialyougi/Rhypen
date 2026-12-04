@@ -22,7 +22,7 @@ export function SignIn({ compact = false }: { compact?: boolean }) {
   if (isConnected && address) {
     if (!compact) return null;
     const short = `${address.slice(0, 6)}…${address.slice(-4)}`;
-    const how = connector?.id === 'cdp-embedded-wallet' ? 'Email or Google account' : connector?.type === 'baseAccount' || connector?.id === 'baseAccount' ? 'Passkey' : connector?.name ?? 'Wallet';
+    const how = connector?.id === 'cdp-embedded-wallet' ? 'Email or Google account' : connector?.type === 'baseAccount' || connector?.id === 'baseAccount' ? 'Passkey' : connector?.id === 'injected' ? 'Browser wallet' : connector?.name ?? 'Wallet';
     return (
       <div ref={ref} style={{ position: 'relative' }}>
         <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Your account" onClick={() => setMenu(!menu)}
