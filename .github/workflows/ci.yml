@@ -6,6 +6,7 @@ on:
 
 jobs:
   engine:
+    name: Engine (trader rules + time machine)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,6 +17,7 @@ jobs:
         working-directory: engine
 
   contracts:
+    name: Contracts (unit + fuzz tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,10 +31,37 @@ jobs:
         working-directory: contracts
       - run: forge build --sizes
         working-directory: contracts
-      - run: forge test -vvv
+      - run: forge test -vvv --no-match-path 'test/fork/*'
+        working-directory: contracts
+
+  fork:
+    name: Live Base mainnet copy (real stocks, Aerodrome, Aave)
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'push' }}
+    env:
+      BASE_RPC_URL: ${{ secrets.BASE_RPC_URL }}
+      FOUNDRY_PROFILE: fork
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: contracts
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.9.0
+      - run: git clone --depth 1 https://github.com/foundry-rs/forge-std lib/forge-std
+        working-directory: contracts
+      - name: Real goal journey on a copy of Base mainnet
+        run: forge test --match-path 'test/fork/*' -vv
+        working-directory: contracts
+      - name: Deploy rehearsal (simulated, nothing is sent)
+        run: forge script script/Deploy.s.sol --fork-url "$BASE_RPC_URL" -vv
         working-directory: contracts
 
   app:
+    name: App (Next.js build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,3 +70,5 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run build -w app
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
