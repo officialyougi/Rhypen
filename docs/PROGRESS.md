@@ -45,3 +45,12 @@ Link GitHub to Claude (claude.ai Settings > Connectors). Run supabase migration 
 - OPERATOR (robot, MetaMask): 0xAEFED6F8e0E07d036b7cd681337f8F0230fdac38
 - BASE_RPC_URL GitHub secret added (CDP Node, Base Mainnet).
 - Deposits now go through GoalVaultFactory.depositTo(vault, amount) so the CDP paymaster allowlist is just factory + USDC. Owner-only vault calls (robot toggle, exit) are unsponsored.
+
+## Real integrations (4 Dec 2026)
+- Stocks (8 decimals, B20 precompiles): AAPLc 0xb200000000000000000000C2e324d24d7eEcd1fb, MSFTc 0xB200000000000000000000Ab99cFa739E253872B, GOOGLc 0xb2000000000000000000002D0BA3164cc74f58B7, AMZNc 0xb200000000000000000000d9192b6B456483C2E8, NVDAc 0xb20000000000000000000078ee7ce2fE4908108C. Cross-checked: base.org/stocks, Coinbase API, Aave address book.
+- Feeds (Chainlink NAV, 8 dec, price per token incl. multiplier, freeze when market closed): see contracts/script/BaseMainnet.sol.
+- Swaps: AerodromeSwapper -> Aerodrome Slipstream (where ~80-95% of stock volume trades). Deepest USDC pool per stock is discovered onchain across the 3 Slipstream deployments (BaseMainnet.bestRoute) at deploy time.
+- Loans: AaveV4Connector -> Aave V4 Equities Hub MAG7 spoke 0x17905Db0e4A3514467539956c084180616AE7B8D (reserve ids looked up live).
+- Fork test test/fork/BaseMainnet.fork.t.sol: full goal journey on a copy of mainnet. Needs Foundry >= v1.9.0 + hardfork base:Denim (FOUNDRY_PROFILE=fork). CI job "fork" + deploy rehearsal; ci.yml must be pasted by hand (connector can't write workflows).
+- App basket defaults to the five real addresses; only NEXT_PUBLIC_FACTORY_ADDRESS/BLOCK needed after deploy.
+- Deploy: script/Deploy.s.sol, ADMIN/OPERATOR baked in. Plan for signing: a /deploy page in the app so the owner signs in MetaMask (no keys in a terminal).

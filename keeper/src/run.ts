@@ -134,6 +134,12 @@ async function handle(vault: Address, now: number, tradable: boolean) {
   for (const a of p.actions) await act(vault, a, p.why, bySymbol, prices, () => { skipRepay = true; }, () => skipRepay);
 }
 
+const connectorCache = new Map<Address, Address>();
+async function connectorOf(vault: Address): Promise<Address> {
+  if (!connectorCache.has(vault)) connectorCache.set(vault, await pub.readContract({ address: vault, abi: vaultAbi, functionName: 'connector' as never }) as Address);
+  return connectorCache.get(vault)!;
+}
+
 async function act(vault: Address, a: Action, why: string, bySymbol: Map<string, Address>, prices: Record<string, number>, markDelever: () => void, delevered: () => boolean) {
   const SLIP = 0.99; // ask for at most 1% worse than the oracle; the vault enforces 1.5%
   if (a.type === 'notify') return log(vault, 'Heads up', a.message, '', 'coral');
@@ -145,7 +151,12 @@ async function act(vault: Address, a: Action, why: string, bySymbol: Map<string,
   }
   if (a.type === 'sell') {
     const asset = bySymbol.get(a.ticker)!; const m = await meta(asset);
-    const amount = parseUnits(a.units.toFixed(Math.min(8, m.decimals)), m.decimals);
+    let amount = parseUnits(a.units.toFixed(Math.min(8, m.decimals)), m.decimals);
+    // Float rounding can ask for a hair more than exists; never exceed what's really there.
+    const have = a.fromCollateral
+      ? await pub.readContract({ address: await connectorOf(vault), abi: connectorAbi, functionName: 'collateralOf', args: [vault, asset] }) as bigint
+      : await pub.readContract({ address: asset, abi: erc20, functionName: 'balanceOf', args: [vault] }) as bigint;
+    if (amount > have) amount = have;
     const minUsdc = parseUnits((a.usd * SLIP).toFixed(6), 6);
     const tx = await send(vault, a.fromCollateral ? 'deleverage' : 'sell', [asset, amount, minUsdc]);
     if (a.fromCollateral) markDelever();
@@ -155,7 +166,9 @@ async function act(vault: Address, a: Action, why: string, bySymbol: Map<string,
     const assets: Address[] = [], amounts: bigint[] = [];
     for (const [t, u] of Object.entries(a.collateral)) {
       if (u <= 0) continue; const asset = bySymbol.get(t)!; const m = await meta(asset);
-      assets.push(asset); amounts.push(parseUnits(u.toFixed(Math.min(8, m.decimals)), m.decimals));
+      const want = parseUnits(u.toFixed(Math.min(8, m.decimals)), m.decimals);
+      const have = await pub.readContract({ address: asset, abi: erc20, functionName: 'balanceOf', args: [vault] }) as bigint;
+      assets.push(asset); amounts.push(want > have ? have : want);
     }
     const tx = await send(vault, 'borrow', [assets, amounts, parseUnits(a.usd.toFixed(6), 6)]);
     return log(vault, 'Safety net caught a dip', why, `$${a.usd.toFixed(2)}`, 'bloom', tx);

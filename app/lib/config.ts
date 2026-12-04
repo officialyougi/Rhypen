@@ -6,7 +6,8 @@ export const config = {
   rpcUrl: env(process.env.NEXT_PUBLIC_BASE_RPC_URL) ?? 'https://mainnet.base.org',
   factory: env(process.env.NEXT_PUBLIC_FACTORY_ADDRESS) as Address | undefined,
   factoryBlock: BigInt(env(process.env.NEXT_PUBLIC_FACTORY_BLOCK) ?? '0'),
-  basket: (env(process.env.NEXT_PUBLIC_BASKET) ?? '').split(',').map((s) => s.trim()).filter(Boolean) as Address[],
+  // AAPLc, MSFTc, GOOGLc, AMZNc, NVDAc on Base (base.org/stocks)
+  basket: (env(process.env.NEXT_PUBLIC_BASKET) ?? '0xb200000000000000000000C2e324d24d7eEcd1fb,0xB200000000000000000000Ab99cFa739E253872B,0xb2000000000000000000002D0BA3164cc74f58B7,0xb200000000000000000000d9192b6B456483C2E8,0xb20000000000000000000078ee7ce2fE4908108C').split(',').map((s) => s.trim()).filter(Boolean) as Address[],
   usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as Address, // native USDC on Base
   supabaseUrl: env(process.env.NEXT_PUBLIC_SUPABASE_URL),
   supabaseKey: env(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
