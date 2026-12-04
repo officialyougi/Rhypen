@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useAccount, useDisconnect } from 'wagmi';
+import { usePrivy } from '@privy-io/react-auth';
 import { useAuthSheet } from '@/components/AuthSheet';
 
 /** Signed out: "Create account" + "Sign in". Signed in: an avatar with a small account menu. */
 export function SignIn({ compact = false }: { compact?: boolean }) {
   const { address, isConnected, connector } = useAccount();
   const { disconnect } = useDisconnect();
+  const { user, authenticated, logout } = usePrivy();
   const { open } = useAuthSheet();
   const [menu, setMenu] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -22,7 +24,8 @@ export function SignIn({ compact = false }: { compact?: boolean }) {
   if (isConnected && address) {
     if (!compact) return null;
     const short = `${address.slice(0, 6)}…${address.slice(-4)}`;
-    const how = connector?.id === 'cdp-embedded-wallet' ? 'Email or Google account' : connector?.type === 'baseAccount' || connector?.id === 'baseAccount' ? 'Passkey' : connector?.id === 'injected' ? 'Browser wallet' : connector?.name ?? 'Wallet';
+    const how = user?.google?.email ? `Google · ${user.google.email}` : user?.email?.address ? `Email · ${user.email.address}`
+      : user?.linkedAccounts?.some((a) => a.type === 'passkey') ? 'Passkey' : connector?.name && connector.name !== 'Privy' ? connector.name : 'Wallet';
     return (
       <div ref={ref} style={{ position: 'relative' }}>
         <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Your account" onClick={() => setMenu(!menu)}
@@ -35,7 +38,7 @@ export function SignIn({ compact = false }: { compact?: boolean }) {
             <button type="button" role="menuitem" className="acct-item num" onClick={() => { navigator.clipboard?.writeText(address); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
               {copied ? 'Address copied' : short}
             </button>
-            <button type="button" role="menuitem" className="acct-item" style={{ color: 'var(--coral)' }} onClick={() => { setMenu(false); disconnect(); }}>Sign out</button>
+            <button type="button" role="menuitem" className="acct-item" style={{ color: 'var(--coral)' }} onClick={async () => { setMenu(false); if (authenticated) await logout(); disconnect(); }}>Sign out</button>
           </div>
         )}
       </div>

@@ -2,46 +2,47 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
-import { WagmiProvider, createConfig, http, type CreateConnectorFn } from 'wagmi';
+import { http } from 'wagmi';
 import { base } from 'wagmi/chains';
-import { baseAccount } from 'wagmi/connectors/baseAccount';
-import { injected } from 'wagmi/connectors/injected';
-import { createCDPEmbeddedWalletConnector } from '@coinbase/cdp-wagmi';
+import { PrivyProvider } from '@privy-io/react-auth';
+import { WagmiProvider, createConfig } from '@privy-io/wagmi';
 import { AuthProvider } from '@/components/AuthSheet';
 import { config } from '@/lib/config';
 
-// Email and Google accounts: a Coinbase embedded smart wallet, created on first sign-in.
-// No seed phrase; the user signs in with a one-time code or their Google account.
-export const CDP_CONNECTOR_ID = 'cdp-embedded-wallet';
-const cdp: CreateConnectorFn | null = typeof window === 'undefined' ? null : createCDPEmbeddedWalletConnector({
-  cdpConfig: {
-    projectId: config.cdpProjectId ?? 'a795fc42-8490-4e81-a5ac-f243ffc0db5f',
-    ethereum: { createOnLogin: 'smart' },
-    disableAnalytics: true,
-  },
-  providerConfig: { chains: [base], transports: { [base.id]: http(config.rpcUrl) } },
-}) as unknown as CreateConnectorFn;
+// Sign-in (email, Google, passkey, any wallet) runs on Privy, which works on networks
+// that block Coinbase-run hosts. Chain reads go through rhypen.xyz/api/rpc for the same reason.
+const rpc = typeof window === 'undefined' ? config.rpcUrl : `${window.location.origin}/api/rpc`;
 
 export const wagmiConfig = createConfig({
   chains: [base],
-  connectors: [
-    ...(cdp ? [cdp] : []),
-    // Passkey: Base Account (Face ID, fingerprint or the Base app).
-    baseAccount({ appName: 'Rhypen', appLogoUrl: 'https://rhypen.xyz/icon.svg' }),
-    // Any browser wallet; MetaMask, Rabby, Coinbase Wallet etc. are also discovered automatically (EIP-6963).
-    injected({ shimDisconnect: true }),
-  ],
-  transports: { [base.id]: http(config.rpcUrl) },
+  transports: { [base.id]: http(rpc, { batch: true }) },
   ssr: true,
 });
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000 } } }));
   return (
-    <WagmiProvider config={wagmiConfig}>
+    <PrivyProvider
+      appId={config.privyAppId}
+      config={{
+        loginMethods: ['email', 'google', 'passkey', 'wallet'],
+        appearance: {
+          theme: '#1B1026',
+          accentColor: '#FFA23A',
+          logo: 'https://www.rhypen.xyz/icon.svg',
+          landingHeader: 'Welcome to Rhypen',
+          walletList: ['metamask', 'detected_ethereum_wallets', 'wallet_connect'],
+        },
+        embeddedWallets: { ethereum: { createOnLogin: 'users-without-wallets' } },
+        defaultChain: base,
+        supportedChains: [base],
+      }}
+    >
       <QueryClientProvider client={qc}>
-        <AuthProvider>{children}</AuthProvider>
+        <WagmiProvider config={wagmiConfig}>
+          <AuthProvider>{children}</AuthProvider>
+        </WagmiProvider>
       </QueryClientProvider>
-    </WagmiProvider>
+    </PrivyProvider>
   );
 }
