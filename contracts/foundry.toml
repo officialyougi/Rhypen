@@ -17,3 +17,8 @@ runs = 512
 
 [rpc_endpoints]
 base = "${BASE_RPC_URL}"
+
+# Live Base mainnet copy. Needs Foundry >= v1.9.0 (runs Base's B20 precompiles).
+#   BASE_RPC_URL=... FOUNDRY_PROFILE=fork forge test --match-path 'test/fork/*' -vv
+[profile.fork]
+hardfork = "base:Denim"
