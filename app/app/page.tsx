@@ -40,7 +40,7 @@ export default function Landing() {
               <Link href="/new" className="btn btn-mango" style={{ flex: '1 1 200px' }}>Start a goal</Link>
               <Link href="/demo" className="btn btn-ghost" style={{ flex: '1 1 200px' }}>Replay the 2020 crash</Link>
             </div>
-            <p className="notice">Sign in with a passkey. No seed phrase. Not available to US persons.</p>
+            <p className="notice">Sign up with email, Google, a passkey or your own wallet. No seed phrase. Not available to US persons.</p>
           </div>
           <div style={{ position: 'relative', height: 'clamp(360px, 44vw, 520px)' }} aria-hidden="true">
             <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}>
@@ -131,7 +131,7 @@ export default function Landing() {
         <div className="wrap" style={{ display: 'flex', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
           <Wordmark size={22} />
           <p className="notice" style={{ margin: 0, maxWidth: 640 }}>
-            Rhypen is a hackathon project, not financial advice. Stocks can lose value, and the safety net reduces but does not remove that risk. Coinbase tokenized stocks are not available to US persons, and neither is Rhypen.
+            Rhypen is not financial advice. Stocks can lose value, and the safety net reduces but does not remove that risk. Coinbase tokenized stocks are not available to US persons, and neither is Rhypen.
           </p>
         </div>
       </footer>

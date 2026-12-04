@@ -6,6 +6,7 @@ import { formatUnits, type Address } from 'viem';
 import { useAccount, usePublicClient } from 'wagmi';
 import { PROFILES, config, isLive } from './config';
 import { factoryAbi, vaultAbi, erc20Abi } from './abi';
+import { asGoal, useReservations } from './reserve';
 import type { Profile } from '@rhypen/engine';
 
 export interface Goal {
@@ -23,6 +24,8 @@ export interface Goal {
   robotOn: boolean;
   recipient?: string;
   sample?: boolean;
+  /** Saved on the early list; becomes a real vault once the user's spot opens. */
+  reserved?: boolean;
 }
 
 const d = (y: number, m: number, day: number) => Date.UTC(y, m - 1, day, 12);
@@ -89,6 +92,11 @@ export function useGoals() {
       });
     },
   });
+  const reserved = useReservations(address);
+  if (!isLive) {
+    if (address) return { goals: reserved.map(asGoal), sample: false, loading: false, refetch: q.refetch };
+    return { goals: SAMPLE_GOALS, sample: true, loading: false, refetch: q.refetch };
+  }
   if (!live) return { goals: SAMPLE_GOALS, sample: true, loading: false, refetch: q.refetch };
   return { goals: q.data ?? [], sample: false, loading: q.isLoading, refetch: q.refetch };
 }

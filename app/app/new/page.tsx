@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { isAddress, parseUnits, type Address } from 'viem';
 import { useAccount, useSendCalls, useWaitForCallsStatus } from 'wagmi';
+import { getCurrentUser } from '@coinbase/cdp-core';
 import { monthsLeft, DAY_MS, type Profile } from '@rhypen/engine';
 import { Fruit } from '@/components/brand';
 import { GlideChart } from '@/components/GlideChart';
@@ -12,6 +13,7 @@ import { SignIn } from '@/components/SignIn';
 import { factoryAbi } from '@/lib/abi';
 import { PROFILES, config, isLive } from '@/lib/config';
 import { STAGE_COLOR, dateLabel, money, stageOf } from '@/lib/format';
+import { reserveGoal } from '@/lib/reserve';
 
 const TEMPLATES = [
   { key: 'rent', label: 'Rent', name: 'Rent', months: 12, amount: 2400 },
@@ -31,7 +33,7 @@ const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export default function NewGoal() {
   const router = useRouter();
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, connector } = useAccount();
   const [step, setStep] = useState(0);
   const [tpl, setTpl] = useState(TEMPLATES[0]);
   const [name, setName] = useState('Rent');
@@ -42,6 +44,26 @@ export default function NewGoal() {
   const [other, setOther] = useState('');
   const [eligible, setEligible] = useState(false);
   const { sendCalls, data: sent, isPending, error } = useSendCalls();
+  const [email, setEmail] = useState('');
+  const [reserving, setReserving] = useState(false);
+  const [reserved, setReserved] = useState(false);
+  const [reserveErr, setReserveErr] = useState<string | null>(null);
+  const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
+
+  // Email and Google accounts already gave us their email; fill it in.
+  useEffect(() => {
+    if (connector?.id !== 'cdp-embedded-wallet') return;
+    getCurrentUser().then((u) => { const m = u?.authenticationMethods; const e = m?.email?.email ?? m?.google?.email; if (e) setEmail((x) => x || e); }).catch(() => {});
+  }, [connector?.id]);
+
+  const reserve = async () => {
+    if (!address || !recipient) return;
+    setReserving(true); setReserveErr(null);
+    try {
+      await reserveGoal({ owner: address, email: email.trim(), name: name.trim(), target, dueAt, profile, payTo: recipient }, connector?.name);
+      setReserved(true);
+    } catch (e) { setReserveErr((e as Error).message); } finally { setReserving(false); }
+  };
   const status = useWaitForCallsStatus({ id: sent?.id });
 
   useEffect(() => { document.body.classList.add('appshell'); return () => document.body.classList.remove('appshell'); }, []);
@@ -79,11 +101,23 @@ export default function NewGoal() {
         args: [name.trim(), parseUnits(String(target), 6), BigInt(Math.floor(dueAt / 1000)), recipient, PROFILES.find((p) => p.key === profile)!.id, config.basket],
       }],
       capabilities: { paymasterService: { url: `${window.location.origin}/api/paymaster`, optional: true } },
+      experimental_fallback: true,
     });
   };
 
   const color = STAGE_COLOR[stageOf(dueAt)];
   const preview = useMemo(() => <Fruit ready={0.06} color={color} size={120} />, [color]);
+  if (reserved) {
+    return (
+      <div className="frame" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center', gap: 16 }}>
+        <div className="rise-in"><Fruit ready={0.12} color={color} size={170} /></div>
+        <h1 className="display" style={{ margin: 0, fontSize: 38, lineHeight: 1.05, fontWeight: 600 }}>{name} is reserved.</h1>
+        <p className="muted" style={{ margin: 0, maxWidth: 340 }}>{money(target, false)} by {dateLabel(dueAt)}. We’ll email <b style={{ color: 'var(--pulp)' }}>{email.trim()}</b> as soon as your spot opens.</p>
+        <Link href="/home" className="btn btn-mango" style={{ marginTop: 8 }}>See my goals</Link>
+        <Link href="/demo" className="link">Replay this plan on real market history</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="frame">
@@ -177,8 +211,20 @@ export default function NewGoal() {
               <input type="checkbox" checked={eligible} onChange={(e) => setEligible(e.target.checked)} style={{ width: 22, height: 22, marginTop: 1, accentColor: '#FFA23A' }} />
               <span>I’m not a US person and I don’t live in a country where Coinbase tokenized stocks are restricted. I understand stocks can lose value.</span>
             </label>
-            {!isLive && <p className="card" style={{ margin: 0, background: 'var(--plum-3)', fontSize: 14 }}>Goals go live once Rhypen’s contracts are deployed on Base. Meanwhile, <Link href="/demo" className="link">replay your plan on real market history</Link>.</p>}
-            {isLive && !isConnected && <SignIn />}
+            {!isConnected && (
+              <div className="card" style={{ display: 'grid', gap: 12 }}>
+                <p style={{ margin: 0, fontSize: 15 }}>Create a free account to save this goal. Email, Google, a passkey or your own wallet.</p>
+                <SignIn />
+              </div>
+            )}
+            {!isLive && isConnected && (
+              <div className="card" style={{ display: 'grid', gap: 10, background: 'var(--plum-3)' }}>
+                <p style={{ margin: 0, fontSize: 15 }}>Rhypen is opening to early members in waves. Reserve this goal and we’ll email you the moment you can start adding money.</p>
+                <label htmlFor="res-email" style={{ fontSize: 13, fontWeight: 600 }}>Your email</label>
+                <input id="res-email" className="input" type="email" autoComplete="email" placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                {reserveErr && <p style={{ margin: 0, color: 'var(--coral)', fontSize: 13 }}>{reserveErr}</p>}
+              </div>
+            )}
             {error && <p style={{ margin: 0, color: 'var(--coral)', fontSize: 13 }}>{error.message.split('\n')[0]}</p>}
           </>
         )}
@@ -187,9 +233,13 @@ export default function NewGoal() {
       <div style={{ marginTop: 20 }}>
         {step < 4 ? (
           <button type="button" className="btn btn-mango" disabled={!canNext} onClick={() => setStep(step + 1)}>Continue</button>
-        ) : (
-          <button type="button" className="btn btn-mango" disabled={!eligible || !isLive || !isConnected || isPending || status.isLoading} onClick={create}>
+        ) : isLive ? (
+          <button type="button" className="btn btn-mango" disabled={!eligible || !isConnected || isPending || status.isLoading} onClick={create}>
             {isPending || status.isLoading ? 'Planting…' : 'Create goal'}
+          </button>
+        ) : (
+          <button type="button" className="btn btn-mango" disabled={!eligible || !isConnected || !emailOk || reserving} onClick={reserve}>
+            {reserving ? 'Reserving…' : 'Reserve my goal'}
           </button>
         )}
       </div>

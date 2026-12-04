@@ -10,6 +10,7 @@ const nextConfig = {
     config.externals.push('pino-pretty', 'lokijs', 'encoding');
     // The Base Account SDK's node entry pulls in server wallet tooling we don't
     // use; the browser entry is all the app needs, on server render too.
+    config.resolve.alias['x402-fetch'] = false; // optional add-on of the Coinbase SDK, unused
     config.resolve.alias['@base-org/account$'] = require.resolve('@base-org/account/browser');
     return config;
   },

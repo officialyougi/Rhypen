@@ -17,7 +17,7 @@ const paymaster = () => ({ paymasterService: { url: `${window.location.origin}/a
 
 export default function GoalPage() {
   const { id } = useParams<{ id: string }>();
-  const { goals, sample, refetch } = useGoals();
+  const { goals, sample: isExample, refetch } = useGoals();
   const goal = goals.find((g) => g.id.toLowerCase() === String(id).toLowerCase());
   const live = useActivity(String(id));
   const [add, setAdd] = useState('50');
@@ -39,6 +39,7 @@ export default function GoalPage() {
     );
   }
 
+  const sample = isExample || !!goal.reserved;
   const vault = goal.id as Address;
   const busy = isPending || status.isLoading;
   const stage = stageOf(goal.dueAt);
@@ -47,7 +48,7 @@ export default function GoalPage() {
   const ready = Math.min(1, goal.usdc / goal.target);
   const v = splitMoney(goal.value);
   const netCap = 0.3 * goal.stocks;
-  const activity = sample ? SAMPLE_ACTIVITY : live.data ?? [];
+  const activity = isExample ? SAMPLE_ACTIVITY : goal.reserved ? [] : live.data ?? [];
 
   const deposit = () => {
     const amt = parseUnits(add || '0', 6);
@@ -58,10 +59,11 @@ export default function GoalPage() {
         { to: config.factory!, abi: factoryAbi, functionName: 'depositTo', args: [vault, amt] },
       ],
       capabilities: paymaster(),
+      experimental_fallback: true,
     });
   };
-  const toggleRobot = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'setOperatorEnabled', args: [!goal.robotOn] }] });
-  const exit = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'exit' }] });
+  const toggleRobot = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'setOperatorEnabled', args: [!goal.robotOn] }], experimental_fallback: true });
+  const exit = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'exit' }], experimental_fallback: true });
 
   if (goal.paid) {
     return (
@@ -122,7 +124,8 @@ export default function GoalPage() {
             style={{ height: 44, background: 'var(--pulp)', color: 'var(--plum)', boxShadow: 'inset 0 0 0 1px rgba(27,16,38,.15)' }} />
         </div>
         <button type="button" className="btn btn-plum" disabled={sample || busy} onClick={deposit}>{busy ? 'Confirming…' : `Add ${money(Number(add) || 0)}`}</button>
-        {sample && <p style={{ margin: 0, fontSize: 13, color: 'var(--quiet)' }}>Sample goal. Deposits work on your own goals.</p>}
+        {goal.reserved && <p style={{ margin: 0, fontSize: 13, color: 'var(--quiet)' }}>Reserved. You can add money as soon as your spot opens; we’ll email you.</p>}
+        {isExample && <p style={{ margin: 0, fontSize: 13, color: 'var(--quiet)' }}>Example goal. Create an account to plant your own.</p>}
         {error && <p style={{ margin: 0, fontSize: 13, color: '#B3261E' }}>{error.message.split('\n')[0]}</p>}
       </div>
 

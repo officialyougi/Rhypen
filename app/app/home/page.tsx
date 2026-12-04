@@ -37,12 +37,15 @@ export default function Home() {
         <SignIn compact />
       </div>
 
-      {sample && (
-        <div className="card rise-in" style={{ marginTop: 14, background: 'var(--plum-3)', display: 'grid', gap: 10 }}>
-          <p style={{ margin: 0, fontSize: 14 }}>
-            {isLive ? 'You’re looking at sample goals. Sign in to start your own.' : 'Preview with sample goals for Amara in Accra. Live goals switch on once the contracts are deployed on Base.'}
-          </p>
-          {isLive && !isConnected && <SignIn />}
+      {sample && !isConnected && (
+        <div className="card rise-in" style={{ marginTop: 14, background: 'var(--plum-3)', display: 'grid', gap: 12 }}>
+          <p style={{ margin: 0, fontSize: 15 }}>These are example goals. Create an account to plant your own.</p>
+          <SignIn />
+        </div>
+      )}
+      {!isLive && isConnected && goals.length > 0 && (
+        <div className="card rise-in" style={{ marginTop: 14, background: 'var(--plum-3)' }}>
+          <p style={{ margin: 0, fontSize: 15 }}>You’re on the early list. We’ll let you know the moment you can start adding money.</p>
         </div>
       )}
 
@@ -80,8 +83,8 @@ export default function Home() {
             <circle cx="22" cy="22" r="18" fill="none" stroke="#FFA23A" strokeWidth="5" strokeLinecap="round" strokeDasharray="113" strokeDashoffset={113 * (1 - Math.min(1, next.value / next.target))} transform="rotate(-90 22 22)" />
           </svg>
           <div style={{ flex: 1 }}>
-            <p style={{ margin: 0, fontWeight: 600 }}>{next.name} is {next.value >= next.target ? 'fully funded' : 'on its way'}</p>
-            <p className="muted" style={{ margin: 0, fontSize: 13 }}>{money(Math.max(0, next.target - next.value), false)} to go · {timeLeftLabel(next.dueAt)} left</p>
+            <p style={{ margin: 0, fontWeight: 600 }}>{next.name} is {next.reserved ? 'reserved' : next.value >= next.target ? 'fully funded' : 'on its way'}</p>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>{next.reserved ? `${money(next.target, false)} by ${timeLeftLabel(next.dueAt)} from now` : `${money(Math.max(0, next.target - next.value), false)} to go · ${timeLeftLabel(next.dueAt)} left`}</p>
           </div>
           <span className="link" style={{ fontSize: 14 }}>Open</span>
         </Link>
