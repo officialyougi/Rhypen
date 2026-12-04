@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useAccount } from 'wagmi';
-import { useConnectWallet, useLoginWithEmail, useLoginWithOAuth, useLoginWithPasskey, useSignupWithPasskey } from '@privy-io/react-auth';
+import { useConnectWallet, useCreateWallet, useLoginWithEmail, useLoginWithOAuth, useLoginWithPasskey, usePrivy, useSignupWithPasskey, useWallets } from '@privy-io/react-auth';
+import { useSetActiveWallet } from '@privy-io/wagmi';
 import { Mark } from '@/components/brand';
 import { config, PRIVY_UNSET } from '@/lib/config';
 
@@ -16,10 +17,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const close = useCallback(() => setMode(null), []);
   return (
     <Ctx.Provider value={{ open }}>
+      <WalletBridge />
       {children}
       {mode && <Sheet mode={mode} setMode={setMode} onClose={close} />}
     </Ctx.Provider>
   );
+}
+
+/** Once someone is signed in, make sure they have a wallet (create one if needed) and hand it to the app. */
+function WalletBridge() {
+  const { isConnected } = useAccount();
+  const { authenticated } = usePrivy();
+  const { wallets, ready } = useWallets();
+  const { createWallet } = useCreateWallet();
+  const { setActiveWallet } = useSetActiveWallet();
+  const creating = useRef(false);
+  useEffect(() => {
+    if (!authenticated || isConnected || !ready) return;
+    if (wallets.length === 0) {
+      if (creating.current) return;
+      creating.current = true;
+      createWallet().catch((e) => console.warn('[rhypen] wallet', e)).finally(() => { creating.current = false; });
+      return;
+    }
+    const w = wallets.find((x) => x.walletClientType === 'privy') ?? wallets[0];
+    setActiveWallet(w).catch((e) => console.warn('[rhypen] activate', e));
+  }, [authenticated, isConnected, ready, wallets]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function Sheet({ mode, setMode, onClose }: { mode: Mode; setMode: (m: Mode) => void; onClose: () => void }) {
@@ -35,8 +59,17 @@ function Sheet({ mode, setMode, onClose }: { mode: Mode; setMode: (m: Mode) => v
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  const { authenticated } = usePrivy();
 
   useEffect(() => { if (isConnected) onClose(); }, [isConnected, onClose]);
+  useEffect(() => { if (authenticated && !isConnected) setBusy('wallet'); }, [authenticated, isConnected]);
+
+  // Never leave someone stuck on a spinner.
+  useEffect(() => {
+    if (!authenticated || isConnected) return;
+    const t = setTimeout(() => { setBusy(null); setErr('Your account is ready, but setting up its wallet is taking long. Refresh the page and sign in again.'); }, 25_000);
+    return () => clearTimeout(t);
+  }, [authenticated, isConnected]);
   useEffect(() => { if (step === 'code') codeRef.current?.focus(); }, [step]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -124,7 +157,7 @@ function Sheet({ mode, setMode, onClose }: { mode: Mode; setMode: (m: Mode) => v
               <input id="auth-code" ref={codeRef} className="input num" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••"
                 style={{ fontSize: 26, letterSpacing: 10, textAlign: 'center' }}
                 value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
-              <button type="submit" className="btn btn-mango" disabled={code.length < 6 || !!busy}>{busy === 'verify' ? 'Signing you in…' : 'Verify'}</button>
+              <button type="submit" className="btn btn-mango" disabled={code.length < 6 || !!busy}>{busy === 'wallet' ? 'Setting up your account…' : busy === 'verify' ? 'Signing you in…' : 'Verify'}</button>
             </form>
             {err && <p className="auth-err" role="alert">{err}</p>}
             <p className="muted" style={{ margin: '16px 0 0', fontSize: 14, textAlign: 'center' }}>
