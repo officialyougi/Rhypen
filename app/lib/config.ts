@@ -1,6 +1,8 @@
 import type { Address } from 'viem';
 
 const env = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined);
+// A Privy app ID is always 25 characters; anything else (a typo, quotes, the secret) is ignored.
+const privyId = env(process.env.NEXT_PUBLIC_PRIVY_APP_ID)?.replace(/^["']|["']$/g, '');
 
 // Privy needs a 25-character app ID even to render; PRIVY_UNSET marks a build without one.
 export const PRIVY_UNSET = 'rhypen-privy-app-id-unset';
@@ -14,7 +16,7 @@ export const config = {
   supabaseUrl: env(process.env.NEXT_PUBLIC_SUPABASE_URL),
   supabaseKey: env(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   cdpProjectId: env(process.env.NEXT_PUBLIC_CDP_PROJECT_ID),
-  privyAppId: env(process.env.NEXT_PUBLIC_PRIVY_APP_ID) ?? 'cmx91wqcj015t0gjvhfrvsupb', // public app ID, safe to ship
+  privyAppId: privyId && /^[a-z0-9]{25}$/.test(privyId) ? privyId : 'cmx91wqcj015t0gjvhfrvsupb', // public app ID, safe to ship
 };
 
 /** Before launch: signed-out visitors see example goals; signed-in users reserve theirs. */
