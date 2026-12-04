@@ -2,6 +2,8 @@ import type { Address } from 'viem';
 
 const env = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined);
 
+// Privy needs a 25-character app ID even to render; PRIVY_UNSET marks a build without one.
+export const PRIVY_UNSET = 'rhypen-privy-app-id-unset';
 export const config = {
   rpcUrl: env(process.env.NEXT_PUBLIC_BASE_RPC_URL) ?? 'https://mainnet.base.org',
   factory: env(process.env.NEXT_PUBLIC_FACTORY_ADDRESS) as Address | undefined,
@@ -12,6 +14,7 @@ export const config = {
   supabaseUrl: env(process.env.NEXT_PUBLIC_SUPABASE_URL),
   supabaseKey: env(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   cdpProjectId: env(process.env.NEXT_PUBLIC_CDP_PROJECT_ID),
+  privyAppId: env(process.env.NEXT_PUBLIC_PRIVY_APP_ID) ?? 'cmx91wqcj015t0gjvhfrvsupb', // public app ID, safe to ship
 };
 
 /** Before launch: signed-out visitors see example goals; signed-in users reserve theirs. */

@@ -1,44 +1,40 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useAccount, useConnect, type Connector } from 'wagmi';
-import { signInWithEmail, signInWithOAuth, verifyEmailOTP } from '@coinbase/cdp-core';
+import { useAccount } from 'wagmi';
+import { useConnectWallet, useLoginWithEmail, useLoginWithOAuth, useLoginWithPasskey, useSignupWithPasskey } from '@privy-io/react-auth';
 import { Mark } from '@/components/brand';
+import { config, PRIVY_UNSET } from '@/lib/config';
 
 type Mode = 'signup' | 'signin';
 const Ctx = createContext<{ open: (m?: Mode) => void }>({ open: () => {} });
 export const useAuthSheet = () => useContext(Ctx);
 
-const CDP_ID = 'cdp-embedded-wallet';
-const isWallet = (c: Connector) => c.id !== CDP_ID && c.id !== 'baseAccount' && c.type !== 'baseAccount';
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const open = useCallback((m: Mode = 'signup') => setMode(m), []);
+  const close = useCallback(() => setMode(null), []);
   return (
     <Ctx.Provider value={{ open }}>
       {children}
-      {mode && <Sheet mode={mode} setMode={setMode} onClose={() => setMode(null)} />}
+      {mode && <Sheet mode={mode} setMode={setMode} onClose={close} />}
     </Ctx.Provider>
   );
 }
 
 function Sheet({ mode, setMode, onClose }: { mode: Mode; setMode: (m: Mode) => void; onClose: () => void }) {
   const { isConnected } = useAccount();
-  const { connect, connectors, isPending, error: connectError, variables } = useConnect();
+  const { sendCode, loginWithCode } = useLoginWithEmail();
+  const { initOAuth } = useLoginWithOAuth();
+  const { loginWithPasskey } = useLoginWithPasskey();
+  const { signupWithPasskey } = useSignupWithPasskey();
+  const { connectWallet } = useConnectWallet();
   const [step, setStep] = useState<'pick' | 'code'>('pick');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [flowId, setFlowId] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
-
-  const cdp = connectors.find((c) => c.id === CDP_ID);
-  const passkey = connectors.find((c) => c.id === 'baseAccount' || c.type === 'baseAccount');
-  // EIP-6963 wallets (MetaMask, Rabby, Coinbase Wallet…) first; the generic injected one only if nothing was announced.
-  const announced = connectors.filter((c) => isWallet(c) && c.id !== 'injected');
-  const wallets = announced.length ? announced : connectors.filter((c) => c.id === 'injected' && typeof window !== 'undefined' && (window as { ethereum?: unknown }).ethereum);
 
   useEffect(() => { if (isConnected) onClose(); }, [isConnected, onClose]);
   useEffect(() => { if (step === 'code') codeRef.current?.focus(); }, [step]);
@@ -47,32 +43,30 @@ function Sheet({ mode, setMode, onClose }: { mode: Mode; setMode: (m: Mode) => v
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [onClose]);
 
-  const fail = (e: unknown) => setErr(((e as Error)?.message ?? 'Something went wrong. Try again.').split('\n')[0]);
-  const ready = async () => { if (cdp) await cdp.getProvider(); }; // makes sure the Coinbase SDK has started
+  const fail = (e: unknown) => setErr(config.privyAppId === PRIVY_UNSET ? 'Sign-up opens in a few hours. Please check back soon.' : friendly((e as Error)?.message ?? ''));
 
-  const sendCode = async (e?: React.FormEvent) => {
+  const submitEmail = async (e?: React.FormEvent) => {
     e?.preventDefault(); setErr(null);
-    if (!/^\S+@\S+\.\S+$/.test(email)) { setErr('Enter a valid email address.'); return; }
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setErr('Enter a valid email address.'); return; }
     setBusy('email');
-    try { await ready(); const r = await signInWithEmail({ email: email.trim() }); setFlowId(r.flowId); setStep('code'); }
-    catch (x) { fail(x); } finally { setBusy(null); }
+    try { await sendCode({ email: email.trim() }); setStep('code'); } catch (x) { fail(x); } finally { setBusy(null); }
   };
   const verify = async (e?: React.FormEvent) => {
     e?.preventDefault(); setErr(null);
     if (code.length < 6) return;
     setBusy('verify');
-    try {
-      await verifyEmailOTP({ flowId, otp: code });
-      // the embedded wallet connects itself; nudge it in case the event was missed
-      setTimeout(() => { if (cdp) connect({ connector: cdp }); }, 400);
-    } catch (x) { fail(x); setBusy(null); }
+    // the wallet is created right after; the sheet closes itself once it's connected
+    try { await loginWithCode({ code }); } catch (x) { fail(x); setBusy(null); }
   };
   const google = async () => {
     setErr(null); setBusy('google');
-    try { await ready(); await signInWithOAuth('google'); } catch (x) { fail(x); setBusy(null); }
+    try { await initOAuth({ provider: 'google' }); } catch (x) { fail(x); setBusy(null); }
   };
-
-  const connecting = (c?: Connector) => isPending && c && variables?.connector && 'id' in variables.connector && variables.connector.id === c.id;
+  const passkey = async () => {
+    setErr(null); setBusy('passkey');
+    try { await (mode === 'signup' ? signupWithPasskey() : loginWithPasskey()); } catch (x) { fail(x); setBusy(null); }
+  };
+  const wallet = () => { onClose(); connectWallet(); };
 
   return (
     <div className="sheet-backdrop" role="presentation" onClick={onClose}>
@@ -89,57 +83,53 @@ function Sheet({ mode, setMode, onClose }: { mode: Mode; setMode: (m: Mode) => v
               {mode === 'signup' ? 'Takes under a minute. No seed phrase, no bank needed.' : 'Sign in the same way you signed up.'}
             </p>
 
-            <form onSubmit={sendCode} style={{ display: 'grid', gap: 10 }}>
+            <form onSubmit={submitEmail} style={{ display: 'grid', gap: 10 }}>
               <label htmlFor="auth-email" className="sr-only">Email</label>
               <input id="auth-email" className="input" type="email" autoComplete="email" inputMode="email" placeholder="you@email.com"
                 value={email} onChange={(e) => setEmail(e.target.value)} />
-              <button type="submit" className="btn btn-mango" disabled={!!busy || !cdp}>{busy === 'email' ? 'Sending code…' : 'Continue with email'}</button>
+              <button type="submit" className="btn btn-mango" disabled={!!busy}>{busy === 'email' ? 'Sending code…' : 'Continue with email'}</button>
             </form>
 
-            <button type="button" className="btn auth-alt" style={{ marginTop: 10 }} disabled={!!busy || !cdp} onClick={google}>
+            <button type="button" className="btn auth-alt" style={{ marginTop: 10 }} disabled={!!busy} onClick={google}>
               <GoogleIcon /> {busy === 'google' ? 'Opening Google…' : 'Continue with Google'}
             </button>
 
             <div className="auth-or"><span>or</span></div>
 
             <div style={{ display: 'grid', gap: 8 }}>
-              {passkey && (
-                <button type="button" className="auth-row" disabled={isPending} onClick={() => connect({ connector: passkey })}>
-                  <span className="auth-ico"><KeyIcon /></span>
-                  <span><b>{connecting(passkey) ? 'Opening…' : 'Use a passkey'}</b><small>Face ID, fingerprint or the Base app</small></span>
-                </button>
-              )}
-              {wallets.map((w) => (
-                <button key={w.uid} type="button" className="auth-row" disabled={isPending} onClick={() => connect({ connector: w })}>
-                  <span className="auth-ico">{w.icon ? <img src={w.icon} alt="" width={26} height={26} /> : <WalletIcon />}</span>
-                  <span><b>{connecting(w) ? 'Check your wallet…' : w.id === 'injected' ? 'Browser wallet' : w.name}</b><small>Use the wallet you already have</small></span>
-                </button>
-              ))}
+              <button type="button" className="auth-row" disabled={!!busy} onClick={passkey}>
+                <span className="auth-ico"><KeyIcon /></span>
+                <span><b>{busy === 'passkey' ? 'Waiting for your device…' : mode === 'signup' ? 'Create a passkey' : 'Use my passkey'}</b><small>Face ID, fingerprint or screen lock</small></span>
+              </button>
+              <button type="button" className="auth-row" disabled={!!busy} onClick={wallet}>
+                <span className="auth-ico"><WalletIcon /></span>
+                <span><b>Connect a wallet</b><small>MetaMask or any wallet you already use</small></span>
+              </button>
             </div>
 
-            {(err || connectError) && <p className="auth-err" role="alert">{err ?? friendly(connectError!.message)}</p>}
+            {err && <p className="auth-err" role="alert">{err}</p>}
 
             <p className="muted" style={{ margin: '16px 0 0', fontSize: 14, textAlign: 'center' }}>
-              {mode === 'signup' ? <>Already have an account? <button type="button" className="link" onClick={() => setMode('signin')}>Sign in</button></>
-                : <>New to Rhypen? <button type="button" className="link" onClick={() => setMode('signup')}>Create an account</button></>}
+              {mode === 'signup' ? <>Already have an account? <button type="button" className="link" onClick={() => { setMode('signin'); setErr(null); }}>Sign in</button></>
+                : <>New to Rhypen? <button type="button" className="link" onClick={() => { setMode('signup'); setErr(null); }}>Create an account</button></>}
             </p>
             <p className="notice" style={{ margin: '10px 0 0', textAlign: 'center' }}>By continuing you confirm you’re not a US person.</p>
           </>
         ) : (
           <>
             <h2 id="auth-title" className="display" style={{ margin: '14px 0 4px', fontSize: 30, fontWeight: 600, lineHeight: 1.05 }}>Check your email</h2>
-            <p className="muted" style={{ margin: '0 0 18px', fontSize: 15 }}>We sent a 6-digit code to <b style={{ color: 'var(--pulp)' }}>{email}</b>.</p>
+            <p className="muted" style={{ margin: '0 0 18px', fontSize: 15 }}>We sent a 6-digit code to <b style={{ color: 'var(--pulp)' }}>{email}</b>. It can take a minute; check spam too.</p>
             <form onSubmit={verify} style={{ display: 'grid', gap: 10 }}>
               <label htmlFor="auth-code" className="sr-only">6-digit code</label>
               <input id="auth-code" ref={codeRef} className="input num" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="••••••"
                 style={{ fontSize: 26, letterSpacing: 10, textAlign: 'center' }}
-                value={code} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setCode(v); }} />
+                value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <button type="submit" className="btn btn-mango" disabled={code.length < 6 || !!busy}>{busy === 'verify' ? 'Signing you in…' : 'Verify'}</button>
             </form>
             {err && <p className="auth-err" role="alert">{err}</p>}
             <p className="muted" style={{ margin: '16px 0 0', fontSize: 14, textAlign: 'center' }}>
               Wrong email? <button type="button" className="link" onClick={() => { setStep('pick'); setCode(''); setErr(null); }}>Go back</button>
-              {' · '}<button type="button" className="link" disabled={!!busy} onClick={() => { setCode(''); sendCode(); }}>Send a new code</button>
+              {' · '}<button type="button" className="link" disabled={!!busy} onClick={() => { setCode(''); submitEmail(); }}>Send a new code</button>
             </p>
           </>
         )}
@@ -150,8 +140,10 @@ function Sheet({ mode, setMode, onClose }: { mode: Mode; setMode: (m: Mode) => v
 
 function friendly(m: string) {
   const s = m.split('\n')[0];
-  if (/reject|denied|cancel/i.test(s)) return 'You closed the request. Try again when you’re ready.';
-  if (/not found|provider/i.test(s)) return 'We couldn’t find that wallet in this browser.';
+  if (!s) return 'Something went wrong. Try again.';
+  if (/invalid.*code|incorrect|expired/i.test(s)) return 'That code didn’t work. Check it, or send a new one.';
+  if (/reject|denied|cancel|abort|not allowed/i.test(s)) return 'You closed the request. Try again when you’re ready.';
+  if (/network|fetch|failed to/i.test(s)) return 'We couldn’t reach the sign-in service. Check your connection and try again.';
   return s;
 }
 

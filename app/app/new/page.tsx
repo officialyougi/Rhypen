@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { isAddress, parseUnits, type Address } from 'viem';
 import { useAccount, useSendCalls, useWaitForCallsStatus } from 'wagmi';
-import { getCurrentUser } from '@coinbase/cdp-core';
+import { usePrivy } from '@privy-io/react-auth';
 import { monthsLeft, DAY_MS, type Profile } from '@rhypen/engine';
 import { Fruit } from '@/components/brand';
 import { GlideChart } from '@/components/GlideChart';
@@ -51,10 +51,9 @@ export default function NewGoal() {
   const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
 
   // Email and Google accounts already gave us their email; fill it in.
-  useEffect(() => {
-    if (connector?.id !== 'cdp-embedded-wallet') return;
-    getCurrentUser().then((u) => { const m = u?.authenticationMethods; const e = m?.email?.email ?? m?.google?.email; if (e) setEmail((x) => x || e); }).catch(() => {});
-  }, [connector?.id]);
+  const { user } = usePrivy();
+  const knownEmail = user?.email?.address ?? user?.google?.email;
+  useEffect(() => { if (knownEmail) setEmail((x) => x || knownEmail); }, [knownEmail]);
 
   const reserve = async () => {
     if (!address || !recipient) return;

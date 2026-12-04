@@ -1,10 +1,14 @@
-// Forwards paymaster requests to Coinbase's paymaster, so the secret URL never
-// reaches the browser and users never need ETH for gas. Which contracts get
-// sponsored is restricted in the CDP portal's paymaster allowlist (Rhypen's
-// factory, its vaults and USDC).
+// Gas sponsor + bundler, served from rhypen.xyz: forwards to Coinbase's paymaster
+// so the secret URL never reaches the browser, users never need ETH for gas, and
+// it works on networks that block Coinbase-run hosts. Which contracts get sponsored
+// is restricted in the CDP portal's paymaster allowlist (Rhypen's factory and USDC).
 import { NextResponse } from 'next/server';
 
-const ALLOWED_METHODS = new Set(['pm_getPaymasterStubData', 'pm_getPaymasterData']);
+const ALLOWED_METHODS = new Set([
+  'pm_getPaymasterStubData', 'pm_getPaymasterData', 'pm_sponsorUserOperation',
+  'eth_sendUserOperation', 'eth_estimateUserOperationGas', 'eth_getUserOperationByHash',
+  'eth_getUserOperationReceipt', 'eth_supportedEntryPoints', 'eth_chainId',
+]);
 
 export async function POST(req: Request) {
   const url = process.env.CDP_PAYMASTER_URL;
