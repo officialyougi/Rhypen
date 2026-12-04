@@ -27,7 +27,7 @@ contract Deploy is Script {
         vm.startBroadcast(admin);
         AerodromeSwapper s = new AerodromeSwapper(B.USDC, admin);
         for (uint256 i; i < assets.length; ++i) {
-            (address router, int24 ts, address pool, uint256 depth) = B.bestRoute(assets[i]);
+            (address router, int24 ts, address pool, uint256 depth) = B.bestRoute(assets[i], feeds[i]);
             require(router != address(0), "no Aerodrome pool");
             s.setRoute(assets[i], router, ts);
             console2.log("route", assets[i], pool, depth);

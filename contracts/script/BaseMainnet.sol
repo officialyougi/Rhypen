@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ISlipstreamFactory} from "../src/interfaces/external/IAerodrome.sol";
+import {IPriceFeed} from "../src/interfaces/IRhypen.sol";
 
 /// Real Base mainnet addresses, each cross-checked against two sources and EIP-55 checksums.
 /// Stocks: base.org/stocks + Coinbase API (api.coinbase.com/v1/tokenized-stocks) + Aave address book.
@@ -44,12 +45,18 @@ library BaseMainnet {
         (a[4], f[4]) = (NVDAc, NVDAc_FEED);
     }
 
-    /// Finds the deepest stock/USDC Slipstream pool across all three deployments
-    /// and common tick spacings, measured by the USDC it holds.
-    function bestRoute(address asset) internal view returns (address router, int24 tickSpacing, address pool, uint256 depth) {
+    /// Finds the deepest stock/USDC Slipstream pool across all three deployments and
+    /// common tick spacings. Depth = USD value held (USDC + stock at the Chainlink price),
+    /// because a concentrated-liquidity pool can sit mostly on one side.
+    function bestRoute(address asset, address feed)
+        internal
+        view
+        returns (address router, int24 tickSpacing, address pool, uint256 depth)
+    {
         address[3] memory factories = [CL_FACTORY_V3, CL_FACTORY_V2, CL_FACTORY_V1];
         address[3] memory routers = [CL_ROUTER_V3, CL_ROUTER_V2, CL_ROUTER_V1];
         int24[6] memory spacings = [int24(1), 10, 50, 100, 200, 2000];
+        (, int256 px,,,) = IPriceFeed(feed).latestRoundData();
         for (uint256 i; i < 3; ++i) {
             for (uint256 j; j < 6; ++j) {
                 address p;
@@ -59,7 +66,8 @@ library BaseMainnet {
                     continue;
                 }
                 if (p == address(0)) continue;
-                uint256 d = IERC20(USDC).balanceOf(p);
+                // stock has 8 decimals, feed 8 decimals -> USD with 6 decimals
+                uint256 d = IERC20(USDC).balanceOf(p) + (IERC20(asset).balanceOf(p) * uint256(px)) / 1e10;
                 if (d > depth) (router, tickSpacing, pool, depth) = (routers[i], spacings[j], p, d);
             }
         }

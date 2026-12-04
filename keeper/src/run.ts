@@ -131,7 +131,12 @@ async function handle(vault: Address, now: number, tradable: boolean) {
   for (const k of Object.keys(basket)) basket[k] /= totalW;
   const p = plan(state, { now, prices, tradable: tradable && !stale }, basket);
   let skipRepay = false;
-  for (const a of p.actions) await act(vault, a, p.why, bySymbol, prices, () => { skipRepay = true; }, () => skipRepay);
+  for (const a of p.actions) {
+    // One stock's pool drifting more than 1.5% from Chainlink makes the vault refuse
+    // that trade; skip it this round and still do the rest.
+    try { await act(vault, a, p.why, bySymbol, prices, () => { skipRepay = true; }, () => skipRepay); }
+    catch (err) { console.error(`[${vault.slice(0, 8)}] ${a.type} skipped:`, (err as Error).message.split('\n')[0]); }
+  }
 }
 
 const connectorCache = new Map<Address, Address>();
