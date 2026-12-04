@@ -8,7 +8,7 @@ import { useSendCalls, useWaitForCallsStatus } from 'wagmi';
 import { Fruit, Harvest } from '@/components/brand';
 import { GlideChart } from '@/components/GlideChart';
 import { TabBar } from '@/components/TabBar';
-import { erc20Abi, vaultAbi } from '@/lib/abi';
+import { erc20Abi, factoryAbi, vaultAbi } from '@/lib/abi';
 import { config } from '@/lib/config';
 import { SAMPLE_ACTIVITY, useActivity, useGoals } from '@/lib/goals';
 import { STAGE_COLOR, STAGE_NAME, dateLabel, money, splitMoney, stageOf, timeLeftLabel } from '@/lib/format';
@@ -54,14 +54,14 @@ export default function GoalPage() {
     if (amt <= 0n) return;
     sendCalls({
       calls: [
-        { to: config.usdc, abi: erc20Abi, functionName: 'approve', args: [vault, amt] },
-        { to: vault, abi: vaultAbi, functionName: 'deposit', args: [amt] },
+        { to: config.usdc, abi: erc20Abi, functionName: 'approve', args: [config.factory!, amt] },
+        { to: config.factory!, abi: factoryAbi, functionName: 'depositTo', args: [vault, amt] },
       ],
       capabilities: paymaster(),
     });
   };
-  const toggleRobot = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'setOperatorEnabled', args: [!goal.robotOn] }], capabilities: paymaster() });
-  const exit = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'exit' }], capabilities: paymaster() });
+  const toggleRobot = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'setOperatorEnabled', args: [!goal.robotOn] }] });
+  const exit = () => sendCalls({ calls: [{ to: vault, abi: vaultAbi, functionName: 'exit' }] });
 
   if (goal.paid) {
     return (

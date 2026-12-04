@@ -7,6 +7,7 @@ export const factoryAbi = [
     ],
     outputs: [{ name: 'vault', type: 'address' }],
   },
+  { type: 'function', name: 'depositTo', stateMutability: 'nonpayable', inputs: [{ name: 'vault', type: 'address' }, { name: 'amount', type: 'uint256' }], outputs: [] },
   { type: 'function', name: 'goalsOf', stateMutability: 'view', inputs: [{ name: 'owner', type: 'address' }], outputs: [{ type: 'address[]' }] },
   {
     type: 'event', name: 'GoalCreated',

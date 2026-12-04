@@ -57,6 +57,25 @@ contract GoalVaultTest is Test {
         return vault.buy(address(aapl), usdcIn, (expected * 99) / 100);
     }
 
+    function test_depositThroughFactory() public {
+        address mum = makeAddr("mum");
+        usdc.mint(mum, 100e6);
+        vm.startPrank(mum);
+        usdc.approve(address(factory), 100e6);
+        factory.depositTo(address(vault), 100e6);
+        vm.stopPrank();
+        assertEq(usdc.balanceOf(address(vault)), 1_100e6);
+        assertEq(usdc.balanceOf(address(factory)), 0);
+    }
+
+    function test_depositToRejectsNonVault() public {
+        vm.prank(user);
+        usdc.approve(address(factory), 1e6);
+        vm.prank(user);
+        vm.expectRevert(GoalVaultFactory.NotVault.selector);
+        factory.depositTo(stranger, 1e6);
+    }
+
     function test_createGoal_setsOwnerAndRecipient() public view {
         assertEq(vault.owner(), user);
         assertEq(vault.recipient(), landlord);
